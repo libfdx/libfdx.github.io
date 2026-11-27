@@ -94,13 +94,17 @@ jobs:
         working-directory: source
         run: |
           chmod +x ./gradlew
-          ./gradlew :libfdx:tools:project-generator:platform:desktop:test_export_project --console=plain
+          ./gradlew --console=plain \
+            :libfdx:tools:project-generator:core:test_generate_project \
+            :libfdx:tools:project-generator:platform:desktop:test_export_project
           starter=libfdx/tools/project-generator/platform/desktop/build/tmp/project-generator-export-smoke/base-starter-project
           version=$(sed -n 's/^libfdxVersion=//p' "$starter/gradle.properties")
           [[ -n "$version" ]]
           if grep -Fxq 'libfdxGeneratorChannel=snapshot' "$starter/gradle.properties"; then
             sha=$(git rev-parse HEAD)
-            [[ "$version" == "${sha:0:8}-SNAPSHOT" ]]
+            # Older verified revisions published with an eight-character prefix.
+            # The generator smoke test above enforces the format of the selected revision.
+            [[ "$version" == "${sha:0:7}-SNAPSHOT" || "$version" == "${sha:0:8}-SNAPSHOT" ]]
           fi
           ./gradlew -p "$starter" :core:classes :platform:desktop:classes
 
