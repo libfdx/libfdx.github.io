@@ -82,15 +82,11 @@ jobs:
             # The generator smoke test above enforces the format of the selected revision.
             [[ "$version" == "${sha:0:7}-SNAPSHOT" || "$version" == "${sha:0:8}-SNAPSHOT" ]]
           fi
-          ./gradlew -p "$starter" :core:classes :platform:desktop:classes
-
-          repo="$RUNNER_TEMP/pages-maven"
-          mvn --batch-mode --no-transfer-progress org.apache.maven.plugins:maven-dependency-plugin:3.11.0:get \
-            "-Dmaven.repo.local=$repo" "-Dartifact=io.github.libfdx:fdx_web:$version" -Dtransitive=false \
-            -DremoteRepositories=https://central.sonatype.com/repository/maven-snapshots/
+          ./gradlew -p "$starter" -I "$GITHUB_WORKSPACE/website/.github/pages-runtime.gradle" \
+            :core:classes :platform:desktop:classes :stagePublishedWebRuntime
           runtime=libfdx/framework/fdx/platform/web/build/generated/resources/runtimeFdxWeb
           mkdir -p "$runtime"
-          unzip -o "$repo/io/github/libfdx/fdx_web/$version/fdx_web-$version.jar" fdx.js fdx.wasm -d "$runtime"
+          cp "$starter/build/pages-web-runtime"/fdx.{js,wasm} "$runtime/"
           ./gradlew stage_pages -x :libfdx:framework:fdx:platform:web:generate_runtime_fdx_web_native --console=plain
           cmp "$runtime/fdx.js" build/pages/project-generator/scripts/fdx.js
           cmp "$runtime/fdx.wasm" build/pages/project-generator/scripts/fdx.wasm

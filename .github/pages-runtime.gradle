@@ -1,0 +1,12 @@
+gradle.rootProject { project ->
+    project.tasks.register('stagePublishedWebRuntime', Sync) {
+        def version = project.providers.gradleProperty('libfdxVersion').get()
+        def jar = project.dependencies.create("io.github.libfdx:fdx_web:${version}@jar")
+        def runtime = project.configurations.detachedConfiguration(jar)
+        runtime.transitive = false
+        from(project.zipTree(runtime.singleFile)) {
+            include 'fdx.js', 'fdx.wasm'
+        }
+        into(project.layout.buildDirectory.dir('pages-web-runtime'))
+    }
+}
