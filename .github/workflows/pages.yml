@@ -99,6 +99,7 @@ jobs:
           rsync -a --delete --exclude='.git' --exclude='.github' website/ site/
           cp -a source/build/pages/. site/
           git -C source rev-parse HEAD > site/last-verified-snapshot.txt
+          node website/.github/stamp-samples.mjs source/build/pages/samples site
           touch site/.nojekyll
 
       - id: upload

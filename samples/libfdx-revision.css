@@ -1,0 +1,26 @@
+.libfdx-revision {
+    display: inline-block;
+    margin-top: 1.5rem;
+    color: inherit;
+    font: 0.8125rem/1.5 system-ui, sans-serif;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
+body > .libfdx-revision {
+    position: fixed;
+    right: max(0.5rem, env(safe-area-inset-right));
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
+    z-index: 1;
+    margin: 0;
+    padding: 0.15rem 0.5rem;
+    border-radius: 0.25rem;
+    background: #111820d9;
+    color: #fff;
+}
+
+@media (pointer: coarse) {
+    body > .libfdx-revision {
+        bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    }
+}
