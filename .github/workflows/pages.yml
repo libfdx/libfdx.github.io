@@ -87,7 +87,8 @@ jobs:
           runtime=libfdx/framework/fdx/platform/web/build/generated/resources/runtimeFdxWeb
           mkdir -p "$runtime"
           cp "$starter/build/pages-web-runtime"/fdx.{js,wasm} "$runtime/"
-          ./gradlew stage_pages -x :libfdx:framework:fdx:platform:web:generate_runtime_fdx_web_native --console=plain
+          ./gradlew '-Dorg.gradle.jvmargs=-Xms512M -Xmx4G -Dfile.encoding=UTF-8' \
+            stage_pages -x :libfdx:framework:fdx:platform:web:generate_runtime_fdx_web_native --console=plain
           cmp "$runtime/fdx.js" build/pages/project-generator/scripts/fdx.js
           cmp "$runtime/fdx.wasm" build/pages/project-generator/scripts/fdx.wasm
           echo "$version" > build/pages/project-generator/libfdx-version.txt
