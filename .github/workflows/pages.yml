@@ -1,7 +1,6 @@
 name: Pages
 
 on:
-  workflow_call:
   workflow_dispatch:
     inputs:
       libfdx_ref:
