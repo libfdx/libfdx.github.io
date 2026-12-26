@@ -93,6 +93,36 @@ jobs:
           cmp "$runtime/fdx.wasm" build/pages/project-generator/scripts/fdx.wasm
           echo "$version" > build/pages/project-generator/libfdx-version.txt
 
+      # Older libFDX revisions already staged the game. Use the same published
+      # framework and plugin revision as the other samples for new deployments.
+      - name: Check out standalone Cedar Inlet
+        if: hashFiles('source/build/pages/samples/3d/cedar-inlet/index.html') == ''
+        uses: actions/checkout@v6
+        with:
+          repository: libfdx/cedar-inlet
+          ref: 31933a99119da9105646570d54769792c387bf53
+          path: cedar
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/art/*
+            /art/build.gradle.kts
+
+      - name: Stage standalone Cedar Inlet
+        if: hashFiles('cedar/gradlew') != ''
+        working-directory: cedar
+        run: |
+          pages="$GITHUB_WORKSPACE/source/build/pages"
+          version=$(cat "$pages/project-generator/libfdx-version.txt")
+          ./gradlew --console=plain "-PlibfdxVersion=$version" :platform:web:libfdx_web_webgl_build
+          app=platform/web/build/dist/web/webapp
+          test -s "$app/index.html"
+          test -s "$app/app.wasm"
+          test -s "$app/assets/structures/warehouse.glb"
+          mkdir -p "$pages/samples/3d/cedar-inlet"
+          cp -a "$app/." "$pages/samples/3d/cedar-inlet/"
+
       - name: Compose Pages site
         run: |
           rm -rf site
