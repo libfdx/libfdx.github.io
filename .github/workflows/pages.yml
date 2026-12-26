@@ -1,8 +1,14 @@
 name: Pages
 
 on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
     inputs:
+      check_playground:
+        description: Only deploy if a newer successful playground build is available.
+        type: boolean
+        default: false
       libfdx_ref:
         description: Published libFDX branch, tag or commit. Defaults to the latest successful snapshot.
         required: false
@@ -21,7 +27,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  playground:
+    name: Check FDX Playground
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.select.outputs.sha }}
+    steps:
+      - id: select
+        name: Select the latest successful playground push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_ONLY: ${{ github.event_name == 'schedule' || inputs.check_playground }}
+        run: |
+          sha=$(gh api 'repos/libfdx/fdx-playground/actions/workflows/build.yml/runs?branch=master&event=push&status=success&per_page=1' --jq '.workflow_runs[0].head_sha')
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$CHECK_ONLY" == true ]]; then
+            deployed=$(curl -fsSL --retry 3 https://libfdx.github.io/last-verified-playground.txt)
+            [[ "$deployed" =~ ^[0-9a-f]{40}$ ]]
+            if [[ "$deployed" == "$sha" ]]; then
+              echo "FDX Playground $sha is already live." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Building [FDX Playground $sha](https://github.com/libfdx/fdx-playground/commit/$sha)." >> "$GITHUB_STEP_SUMMARY"
+
   build:
+    needs: playground
+    if: needs.playground.outputs.sha != ''
     name: Build browser samples and website
     runs-on: ubuntu-latest
     permissions:
@@ -33,6 +68,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           path: website
+          persist-credentials: false
 
       - id: select
         name: Select the libFDX revision
@@ -54,6 +90,20 @@ jobs:
           repository: libfdx/libfdx
           ref: ${{ steps.select.outputs.ref }}
           path: source
+          persist-credentials: false
+
+      - name: Check out verified FDX Playground examples
+        uses: actions/checkout@v6
+        with:
+          repository: libfdx/fdx-playground
+          ref: ${{ needs.playground.outputs.sha }}
+          path: playground
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/*/*/art/*
+            /*/*/art/build.gradle.kts
 
       - name: Set up JDK
         uses: actions/setup-java@v5
@@ -84,6 +134,8 @@ jobs:
           fi
           ./gradlew -p "$starter" -I "$GITHUB_WORKSPACE/website/.github/pages-runtime.gradle" \
             :core:classes :platform:desktop:classes :stagePublishedWebRuntime
+          ../playground/gradlew -p ../playground --console=plain "-PlibfdxVersion=$version" :stage_pages
+          export LIBFDX_PLAYGROUND_SAMPLES="$GITHUB_WORKSPACE/playground/build/pages/samples"
           runtime=libfdx/framework/fdx/platform/web/build/generated/resources/runtimeFdxWeb
           mkdir -p "$runtime"
           cp "$starter/build/pages-web-runtime"/fdx.{js,wasm} "$runtime/"
@@ -93,35 +145,8 @@ jobs:
           cmp "$runtime/fdx.wasm" build/pages/project-generator/scripts/fdx.wasm
           echo "$version" > build/pages/project-generator/libfdx-version.txt
 
-      # Older libFDX revisions already staged the game. Use the same published
-      # framework and plugin revision as the other samples for new deployments.
-      - name: Check out standalone Cedar Inlet
-        if: hashFiles('source/build/pages/samples/3d/cedar-inlet/index.html') == ''
-        uses: actions/checkout@v6
-        with:
-          repository: libfdx/cedar-inlet
-          ref: 31933a99119da9105646570d54769792c387bf53
-          path: cedar
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /*
-            !/art/*
-            /art/build.gradle.kts
-
-      - name: Stage standalone Cedar Inlet
-        if: hashFiles('cedar/gradlew') != ''
-        working-directory: cedar
-        run: |
-          pages="$GITHUB_WORKSPACE/source/build/pages"
-          version=$(cat "$pages/project-generator/libfdx-version.txt")
-          ./gradlew --console=plain "-PlibfdxVersion=$version" :platform:web:libfdx_web_webgl_build
-          app=platform/web/build/dist/web/webapp
-          test -s "$app/index.html"
-          test -s "$app/app.wasm"
-          test -s "$app/assets/structures/warehouse.glb"
-          mkdir -p "$pages/samples/3d/cedar-inlet"
-          cp -a "$app/." "$pages/samples/3d/cedar-inlet/"
+          # Published libFDX revisions before playground integration ignore the staging directory.
+          rsync -a --ignore-existing "$LIBFDX_PLAYGROUND_SAMPLES/" build/pages/samples/
 
       - name: Compose Pages site
         run: |
@@ -130,6 +155,7 @@ jobs:
           rsync -a --delete --exclude='.git' --exclude='.github' website/ site/
           cp -a source/build/pages/. site/
           git -C source rev-parse HEAD > site/last-verified-snapshot.txt
+          git -C playground rev-parse HEAD > site/last-verified-playground.txt
           node website/.github/stamp-samples.mjs source/build/pages/samples site
           touch site/.nojekyll
 
