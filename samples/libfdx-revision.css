@@ -9,7 +9,9 @@
 
 body > .libfdx-revision {
     position: fixed;
-    right: max(0.5rem, env(safe-area-inset-right));
+    --revision-edge: max(0.5rem, env(safe-area-inset-right));
+    --framework-width: 8.75em;
+    right: var(--revision-edge);
     bottom: max(0.5rem, env(safe-area-inset-bottom));
     z-index: 1;
     margin: 0;
@@ -17,6 +19,21 @@ body > .libfdx-revision {
     border-radius: 0.25rem;
     background: #111820d9;
     color: #fff;
+}
+
+body > .libfdx-revision:has(+ .playground-revision) {
+    box-sizing: border-box;
+    width: var(--framework-width);
+    text-align: center;
+}
+
+body > .playground-revision {
+    right: calc(var(--revision-edge) + var(--framework-width) + 0.35rem);
+}
+
+/* Cedar toggles the first link's inline display with the rest of its HUD. */
+body > .libfdx-revision[style*="display: none"] + .playground-revision {
+    display: none;
 }
 
 @media (pointer: coarse) {

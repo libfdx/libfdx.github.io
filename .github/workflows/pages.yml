@@ -125,7 +125,7 @@ jobs:
           cp -a source/build/pages/. site/
           git -C source rev-parse HEAD > site/last-verified-snapshot.txt
           git -C playground rev-parse HEAD > site/last-verified-playground.txt
-          node website/.github/stamp-samples.mjs source/build/pages/samples site
+          node website/.github/stamp-samples.mjs source/build/pages/samples site playground/build/pages/samples
           touch site/.nojekyll
 
       - id: upload
